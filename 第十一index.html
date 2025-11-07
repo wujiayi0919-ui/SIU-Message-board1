@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIU Message Board - Simple & Reliable</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.0/build/qrcode.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: linear-gradient(135deg, #1a2a6c 0%, #b21f1f 50%, #fdbb2d 100%); color: #333; min-height: 100vh; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .card { background: white; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; margin-bottom: 20px; }
+        header { background: linear-gradient(135deg, #1a2a6c 0%, #b21f1f 100%); color: white; padding: 25px 30px; text-align: center; }
+        .logo { font-size: 2.8rem; margin-bottom: 10px; }
+        h1 { font-size: 2.2rem; margin-bottom: 10px; }
+        .message-form { padding: 25px 30px; border-bottom: 1px solid #eee; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #555; }
+        input, textarea { width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        textarea { min-height: 120px; resize: vertical; }
+        .btn { background: linear-gradient(135deg, #1a2a6c 0%, #b21f1f 100%); color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-size: 16px; display: inline-block; margin: 5px; }
+        .btn-success { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
+        .btn-warning { background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%); color: #333; }
+        .messages-container { padding: 20px 30px; max-height: 500px; overflow-y: auto; }
+        .message { background: #f9f9f9; border-left: 4px solid #1a2a6c; padding: 18px; margin-bottom: 15px; border-radius: 0 8px 8px 0; }
+        .my-message { border-left-color: #28a745; background: #f8fff8; }
+        .message-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .author { font-weight: 600; color: #1a2a6c; }
+        .my-message .author { color: #28a745; }
+        .timestamp { color: #888; font-size: 14px; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #888; }
+        #permanentQRCode { width: 200px; height: 200px; background: white; padding: 15px; border-radius: 12px; margin: 20px auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <header>
+                <div class="logo">💬</div>
+                <h1>SIU Message Board</h1>
+                <p>Simple & Reliable - Works 100%</p>
+            </header>
+            
+            <section class="message-form">
+                <form id="messageForm">
+                    <div class="form-group">
+                        <label for="author">Your Name</label>
+                        <input type="text" id="author" placeholder="Enter your name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="content">Message</label>
+                        <textarea id="content" placeholder="Write your message here..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-block">Post Message</button>
+                </form>
+            </section>
+            
+            <section class="messages-container">
+                <div id="messageCount">No messages yet</div>
+                <div id="messagesList">
+                    <div class="empty-state">
+                        <i>💬</i>
+                        <p>No messages yet. Be the first to share!</p>
+                    </div>
+                </div>
+            </section>
+            
+            <section style="padding: 20px; text-align: center; background: #f8f9fa;">
+                <h3>📱 QR Code for Sharing</h3>
+                <div id="permanentQRCode">QR will appear here</div>
+                <button class="btn btn-success" onclick="generateQRCode()">Generate QR Code</button>
+                <button class="btn" onclick="downloadHTML()">Save This Page</button>
+                <div style="margin-top: 15px; padding: 15px; background: #fff3cd; border-radius: 8px;">
+                    <strong>Important:</strong> This is a LOCAL version. To share with others, deploy this file online.
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        // 简单可靠的数据存储
+        let messages = JSON.parse(localStorage.getItem('siuMessages')) || [];
+        let currentUser = localStorage.getItem('siuUserId') || 'user_' + Date.now();
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            localStorage.setItem('siuUserId', currentUser);
+            displayMessages();
+            generateQRCode();
+            
+            document.getElementById('messageForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const author = document.getElementById('author').value.trim();
+                const content = document.getElementById('content').value.trim();
+                
+                if (author && content) {
+                    const newMessage = {
+                        author: author,
+                        content: content,
+                        timestamp: new Date().toISOString(),
+                        id: Date.now().toString(),
+                        userId: currentUser
+                    };
+                    
+                    messages.push(newMessage);
+                    localStorage.setItem('siuMessages', JSON.stringify(messages));
+                    document.getElementById('messageForm').reset();
+                    displayMessages();
+                    alert('Message posted!');
+                }
+            });
+        });
+
+        // 显示消息
+        function displayMessages() {
+            const container = document.getElementById('messagesList');
+            const count = document.getElementById('messageCount');
+            
+            if (messages.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i>💬</i><p>No messages yet</p></div>';
+                count.textContent = 'No messages yet';
+                return;
+            }
+            
+            count.textContent = `${messages.length} messages`;
+            container.innerHTML = '';
+            
+            messages.slice().reverse().forEach(msg => {
+                const div = document.createElement('div');
+                div.className = `message ${msg.userId === currentUser ? 'my-message' : ''}`;
+                const date = new Date(msg.timestamp);
+                const time = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+                
+                div.innerHTML = `
+                    <div class="message-header">
+                        <span class="author">${escapeHtml(msg.author)} ${msg.userId === currentUser ? '(You)' : ''}</span>
+                        <span class="timestamp">${time}</span>
+                    </div>
+                    <div>${escapeHtml(msg.content)}</div>
+                    ${msg.userId === currentUser ? 
+                        `<button class="btn btn-warning" onclick="deleteMessage('${msg.id}')" style="margin-top: 10px;">Delete</button>` : ''}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // 删除消息
+        function deleteMessage(id) {
+            if (confirm('Delete this message?')) {
+                const index = messages.findIndex(msg => msg.id === id);
+                if (index !== -1 && messages[index].userId === currentUser) {
+                    messages.splice(index, 1);
+                    localStorage.setItem('siuMessages', JSON.stringify(messages));
+                    displayMessages();
+                } else {
+                    alert('You can only delete your own messages!');
+                }
+            }
+        }
+
+        // 生成二维码
+        function generateQRCode() {
+            const url = window.location.href;
+            const container = document.getElementById('permanentQRCode');
+            container.innerHTML = '';
+            
+            QRCode.toCanvas(container, url, {
+                width: 200,
+                height: 200,
+                colorDark: '#1a2a6c',
+                colorLight: '#ffffff'
+            });
+        }
+
+        // 下载HTML
+        function downloadHTML() {
+            const html = `<!DOCTYPE html>
+<html>
+<head>
+    <title>SIU Message Board</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.0/build/qrcode.min.js"><\/script>
+    <style>${[...document.styleSheets[0].cssRules].map(rule => rule.cssText).join('')}</style>
+</head>
+<body>
+    ${document.querySelector('.container').innerHTML}
+    <script>${document.querySelector('script').innerHTML}<\/script>
+</body>
+</html>`;
+            
+            const blob = new Blob([html], {type: 'text/html'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'siu-message-board.html';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
